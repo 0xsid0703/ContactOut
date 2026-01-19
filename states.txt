@@ -1,0 +1,50 @@
+California
+Texas
+New York
+Florida
+Illinois
+Washington
+Massachusetts
+Georgia
+North Carolina
+Virginia
+Pennsylvania
+Ohio
+Michigan
+New Jersey
+Colorado
+Arizona
+Minnesota
+Tennessee
+Indiana
+Wisconsin
+Missouri
+Maryland
+Oregon
+Utah
+Nevada
+Connecticut
+South Carolina
+Alabama
+Kentucky
+Louisiana
+Oklahoma
+Iowa
+Arkansas
+Kansas
+New Mexico
+Nebraska
+Mississippi
+West Virginia
+Idaho
+Hawaii
+New Hampshire
+Maine
+Rhode Island
+Montana
+Delaware
+South Dakota
+North Dakota
+Alaska
+Vermont
+Wyoming
