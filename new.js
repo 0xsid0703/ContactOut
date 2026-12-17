@@ -1,337 +1,296 @@
-const puppeteer = require("puppeteer");
+﻿const { spawn } = require("node:child_process");
 const fs = require("fs");
 const path = require("path");
-const password = "wkfurwkrkd73";
-const emailAddress = [
-  "dev.sgmaster01@outlook.com",
-  "dev.sgmaster02@outlook.com",
-  "dev.sgmaster03@outlook.com",
-  "dev.sgmaster04@outlook.com",
-  "dev.sgmaster05@outlook.com",
-  "dev.sgmaster06@outlook.com",
-  "dev.sgmaster07@outlook.com",
-  "dev.sgmaster08@outlook.com",
-  "dev.sgmaster09@outlook.com",
-  "dev.ksgmaster10@outlook.com",
-  "dev.ksgmaster11@outlook.com",
-  "dev.ksgmaster12@outlook.com",
-  "dev.ksgmaster13@outlook.com",
-  "dev.ksgmaster14@outlook.com",
-  "dev.ksgmaster15@outlook.com",
-  "dev.ksgmaster16@outlook.com",
-  "dev.ksgmaster17@outlook.com",
-  "dev.ksgmaster18@outlook.com",
-  "dev.ksgmaster19@outlook.com",
-  "dev.ksgmaster20@outlook.com",
-  "dev.ksgmaster21@outlook.com",
-  "dev.ksgmaster22@outlook.com",
-  "dev.ksgmaster23@outlook.com",
-  "dev.ksgmaster24@outlook.com",//
-  "dev.ksgmaster25@outlook.com",
-  "dev.ksgmaster26@outlook.com",
-  "dev.ksgmaster27@outlook.com",
-  "dev.ksgmaster28@outlook.com",
-  "dev.ksgmaster29@outlook.com",
-];
+const { createInterface } = require("node:readline/promises");
+
+const password = "neymar1125$";
+const emailAddress = ["dennis1023stephens@gmail.com"];
+
+const LOGIN_URL = "https://contactout.com/login";
+const LINK_FILE = path.join(__dirname, "link.txt");
+const RESULT_FILE = path.join(__dirname, "result.txt");
+const CONTACT_LIST_SELECTOR =
+  "div.max-sm\\:pt-0.min-md\\:overflow-y-auto.overflow-x-hidden";
+const CONTACT_CARD_SELECTOR = `${CONTACT_LIST_SELECTOR} > div`;
+const NAME_SELECTOR =
+  "span.inline-block.text-base.px-2.text-gray-900.font-semibold.align-middle.truncate.cursor-pointer.hover\\:underline";
+const REVEAL_SELECTOR = 'button.reveal-btn[aria-label="reveal"]';
 
 function sleep(ms) {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => {
-      resolve();
-    }, ms);
-  });
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
-async function Run(email) {
-  let num = -2;
-  const browser = await puppeteer.launch({
-    headless: false, // Set to true if you want headless mode
-    args: [
-      "--disable-application-cache",
-      "--disable-cache",
-      "--disable-cookies",
-    ],
-  });
-  const link =
-    fs.readFileSync("link.txt", "utf8") ||
-    "https://contactout.com/dashboard/search?gender=male&location=New%20Zealand%7CPoland&page=1&skills=blockchain%7Ccrypto%7Cweb3%7Ccryptocurrency%7Ctokenomics%7Cdefi%7Cnft%7Cdex%7Cethereum%7Csolana%7Cpolygon%7Cstaking%7Ctoken%7Cfarming%7Cweb%20development%7Cecommerce%20development%7Cdelegation%7Cstartup%20development%7Cartificial%20intelligence&title=founder%7Cceo%7Cco-founder%7Cpartner%7Cinvestor%7Ccto%7CEntrepreneur%7CDirector";
-  const page = await browser.newPage();
-  await page.setViewport({ width: 1920, height: 1080 }); // Set to desired dimensions
-  const page_no = link.split("page=")[1].split("&")[0];
-  const newPageNumber = parseInt(page_no) + 1;
-  if (newPageNumber >= 100) {
-    console.log("Overflow to 100 pages")
-    return
+
+function readSearchUrl() {
+  const searchUrl = fs.readFileSync(LINK_FILE, "utf8").trim();
+  if (!searchUrl) {
+    throw new Error("link.txt is empty. Add a ContactOut search URL first.");
   }
-  // Login
-  await page.goto("https://contactout.com/login");
-  await page.waitForSelector('input[name="email"]');
-  await page.type('input[name="email"]', email);
+
+  const parsedUrl = new URL(searchUrl);
+  if (!parsedUrl.searchParams.has("page")) {
+    parsedUrl.searchParams.set("page", "1");
+  }
+
+  return parsedUrl;
+}
+
+function loadSavedEmails() {
+  if (!fs.existsSync(RESULT_FILE)) return new Set();
+
+  const contents = fs.readFileSync(RESULT_FILE, "utf8");
+  const matches = contents.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [];
+  return new Set(matches.map((email) => email.toLowerCase()));
+}
+
+async function waitForManualLogin(page, accountEmail) {
+  console.log("Opening ContactOut login...");
+  await page.goto(LOGIN_URL, { waitUntil: "domcontentloaded" });
+  if (new URL(page.url()).pathname.startsWith("/dashboard")) return;
+
+  const terminal = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    await terminal.question(
+      "Solve the CAPTCHA in Chrome, then press Enter here to log in and start scraping. "
+    );
+  } finally {
+    terminal.close();
+  }
+
+  await page.waitForSelector('input[name="email"]', { timeout: 0 });
+  await page.waitForSelector('input[name="password"]', { timeout: 0 });
+
+  await page.click('input[name="email"]', { clickCount: 3 });
+  await page.type('input[name="email"]', accountEmail);
+  await page.click('input[name="password"]', { clickCount: 3 });
   await page.type('input[name="password"]', password);
+
   await page.click('button[type="submit"]');
-  await page.waitForNavigation({ waitUntil: "networkidle2" });
-  // Go to the URL
-
-  await page.goto(link);
-  //   await page.waitForNavigation({ waitUntil: "networkidle2" });
-
-  await page.waitForSelector(
-    "div.max-sm\\:pt-0.min-md\\:overflow-y-auto.overflow-x-hidden"
+  console.log(
+    "Login submitted. If Chrome shows another prompt, complete it there. The scraper will continue after login succeeds."
   );
 
-  const data = fs.readFileSync("email.txt", "utf8");
-  const lines = data.trim().split("\n");
-  const lastName = lines[lines.length - 1].split(",")[0];
-  // Extract the inner divs as a list
-  const nums = await page.$$eval(
-    "div.max-sm\\:pt-0.min-md\\:overflow-y-auto.overflow-x-hidden > div",
-    (divs, num, lastName) => {
-      return divs.map(async (div) => {
-        if (num === 4) {
-          return;
-        }
-        const innerDivs = Array.from(div.querySelectorAll("div"));
-        const nameElement = innerDivs[0].querySelector(
-          "span.inline-block.text-base.px-2.text-gray-900.font-semibold.align-middle.truncate.cursor-pointer.hover\\:underline"
-        );
-        const name = nameElement ? nameElement.textContent.trim() : null;
-        if (lastName != "") {
-          if (name != lastName && num === -2) {
-            return;
-          }
-          if (name === lastName && num === -2) {
-            num = -1;
-            return;
-          }
-        }
-        if (lastName == "" && num == -2) num++;
-        let revealElement = div.querySelector(
-          `button.reveal-btn[aria-label="reveal"]`
-        );
-        if (!revealElement) return;
-
-        num++;
-        const testemailElements = div.querySelectorAll(
-          `div.contact-infotext-wrapper.css-5bqeqx.flex.h-8.items-center`
-        );
-        if (testemailElements.length === 0) {
-          return;
-        }
-
-        revealElement.click();
-        return num;
-      });
+  await page.waitForFunction(
+    () => {
+      const onLoginPage = window.location.pathname
+        .toLowerCase()
+        .includes("/login");
+      const loginFormVisible = Boolean(
+        document.querySelector('input[name="email"], input[name="password"]')
+      );
+      return !onLoginPage && !loginFormVisible;
     },
-    num,
-    lastName
+    { timeout: 0 }
   );
-  await sleep(5000);
-  let nnumm = -2;
-  const divs = await page.$$eval(
-    "div.max-sm\\:pt-0.min-md\\:overflow-y-auto.overflow-x-hidden > div",
-    (divs, nnumm, lastName) => {
-      return divs.map((div) => {
-        if (nnumm === 4) {
-          return;
-        }
-        const innerDivs = Array.from(div.querySelectorAll("div"));
-        const nameElement = innerDivs[0].querySelector(
-          "span.inline-block.text-base.px-2.text-gray-900.font-semibold.align-middle.truncate.cursor-pointer.hover\\:underline"
-        );
-        const name = nameElement ? nameElement.textContent.trim() : null;
-        if (lastName != "") {
-          if (name != lastName && nnumm === -2) {
-            return;
-          }
-          if (name === lastName && nnumm === -2) {
-            nnumm = -1;
-            return;
-          }
-        }
-        if (lastName == "" && nnumm == -2) nnumm++;
-        const emailElements = div.querySelectorAll(
-          `div.contact-infotext-wrapper.css-5bqeqx.flex.h-8.items-center`
-        );
-        if (emailElements.length === 0) {
-          return;
-        }
-        nnumm++;
-        const emails = Array.from(emailElements).map(
-          (emailDiv) => emailDiv.textContent.trim().split("\n")[0]
-        );
-        let dt_email = "";
-        if (emails.length === 0) {
-          dt_email = emails[0];
-        } else {
-          emails.map((email) => {
-            if (dt_email) {
-              return;
-            }
-            if (email.includes("gmail.com")) {
-              dt_email = email;
-            }
-          });
-          if (dt_email === "") {
-            dt_email = emails[0];
-          }
-        }
-        const return_value = `${name}, ${dt_email}\n`;
-        return return_value;
-      });
-    },
-    nnumm,
-    lastName
-  );
-  const filter_divs = divs.filter((div) => {
-    if (div) return div;
-  });
-  filter_divs.map((div) => {
-    fs.appendFileSync("email.txt", div, "utf8");
-  });
-  let nnum = filter_divs.length;
-  if (nnum < 5) {
-    const page_no = link.split("page=")[1].split("&")[0];
-    const newPageNumber = parseInt(page_no) + 1;
-    if (newPageNumber >= 100) {
-      console.log("Overflow to 100 pages")
-      return;
-    }
-    url = link.replace(`page=${page_no}`, `page=${newPageNumber}`);
-    fs.writeFileSync("link.txt", url, "utf8");
 
-    await page.goto(url);
-    await page.waitForSelector(
-      "div.max-sm\\:pt-0.min-md\\:overflow-y-auto.overflow-x-hidden"
-    );
-
-    const nums = await page.$$eval(
-      "div.max-sm\\:pt-0.min-md\\:overflow-y-auto.overflow-x-hidden > div",
-      (divs, num, lastName) => {
-        return divs.map(async (div) => {
-          if (num === 4) {
-            return;
-          }
-          const innerDivs = Array.from(div.querySelectorAll("div"));
-          const nameElement = innerDivs[0].querySelector(
-            "span.inline-block.text-base.px-2.text-gray-900.font-semibold.align-middle.truncate.cursor-pointer.hover\\:underline"
-          );
-          const name = nameElement ? nameElement.textContent.trim() : null;
-          if (lastName != "") {
-            if (name != lastName && num === -2) {
-              return;
-            }
-            if (name === lastName && num === -2) {
-              num = -1;
-              return;
-            }
-          }
-          if (lastName == "" && num == -2) num++;
-          let revealElement = div.querySelector(
-            `button.reveal-btn[aria-label="reveal"]`
-          );
-          if (!revealElement) return;
-          num++;
-          const testemailElements = div.querySelectorAll(
-            `div.contact-infotext-wrapper.css-5bqeqx.flex.h-8.items-center`
-          );
-          if (testemailElements.length === 0) {
-            return;
-          }
-          revealElement.click();
-          return num;
-        });
-      },
-      nnum,
-      lastName
-    );
-    await sleep(5000);
-    let nnumm = nnum;
-    const divss = await page.$$eval(
-      "div.max-sm\\:pt-0.min-md\\:overflow-y-auto.overflow-x-hidden > div",
-      (divs, nnumm, lastName) => {
-        return divs.map((div) => {
-          if (nnumm === 4) {
-            return;
-          }
-          const innerDivs = Array.from(div.querySelectorAll("div"));
-          const nameElement = innerDivs[0].querySelector(
-            "span.inline-block.text-base.px-2.text-gray-900.font-semibold.align-middle.truncate.cursor-pointer.hover\\:underline"
-          );
-          const name = nameElement ? nameElement.textContent.trim() : null;
-          if (lastName != "") {
-            if (name != lastName && nnumm === -2) {
-              return;
-            }
-            if (name === lastName && nnumm === -2) {
-              nnumm = -1;
-              return;
-            }
-          }
-          if (lastName == "" && nnumm == -2) nnumm++;
-          const emailElements = div.querySelectorAll(
-            `div.contact-infotext-wrapper.css-5bqeqx.flex.h-8.items-center`
-          );
-          if (emailElements.length === 0) {
-            return;
-          }
-          nnumm++;
-          const emails = Array.from(emailElements).map(
-            (emailDiv) => emailDiv.textContent.trim().split("\n")[0]
-          );
-          let dt_email = "";
-          if (emails.length === 0) {
-            dt_email = emails[0];
-          } else {
-            emails.map((email) => {
-              if (dt_email) {
-                return;
-              }
-              if (email.includes("gmail.com")) {
-                dt_email = email;
-              }
-            });
-            if (dt_email === "") {
-              dt_email = emails[0];
-            }
-          }
-          const return_value = `${name}, ${dt_email}\n`;
-          return return_value;
-        });
-      },
-      nnumm,
-      lastName
-    );
-    const filter_divss = divss.filter((div) => {
-      if (div) return div;
-    });
-    filter_divss.map((div) => {
-      fs.appendFileSync("email.txt", div, "utf8");
-    });
-  }
-
-  console.log("Successfully scraped!");
-  await browser.close();
+  console.log("Login successful. Starting the search...");
 }
-(async () => {
-  setInterval(async () => {
-    for (var email of emailAddress) {
-      let now = new Date();
-      const year = now.getFullYear();
-      const month = String(now.getMonth() + 1).padStart(2, '0'); // Months are zero-indexed
-      const day = String(now.getDate()).padStart(2, '0');
-      const return_date = `${year}:${month}:${day}`
-      console.log(`------------------  ${return_date}  ----------------`);
-      console.log(`Email: ${email}`);
-      await Run(email);
-    }
-  }, 24 * 3600 * 1000)
-  for (var email of emailAddress) {
-    let now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0'); // Months are zero-indexed
-    const day = String(now.getDate()).padStart(2, '0');
-    const return_date = `${year}:${month}:${day}`
-    console.log(`------------------  ${return_date}  ----------------`);
-    console.log(`Email: ${email}`);
-    await Run(email);
+
+async function loadAllVisibleContacts(page) {
+  await page.waitForSelector(CONTACT_LIST_SELECTOR, { timeout: 20000 });
+
+  // ContactOut can lazy-load cards inside its scrollable results panel.
+  let previousCount = -1;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const count = await page.$$eval(CONTACT_CARD_SELECTOR, (cards) => cards.length);
+    if (count === previousCount) break;
+    previousCount = count;
+
+    await page.$eval(CONTACT_LIST_SELECTOR, (list) => {
+      list.scrollTop = list.scrollHeight;
+    });
+    await sleep(750);
   }
-})();
+
+  return page.$$eval(CONTACT_CARD_SELECTOR, (cards) => cards.length);
+}
+
+async function revealAllEmails(page, cardCount) {
+  let clicked = 0;
+
+  for (let index = 0; index < cardCount; index += 1) {
+    const didClick = await page.evaluate(
+      ({ cardSelector, revealSelector, cardIndex }) => {
+        const card = document.querySelectorAll(cardSelector)[cardIndex];
+        const revealButton = card?.querySelector(revealSelector);
+        if (!revealButton) return false;
+        revealButton.click();
+        return true;
+      },
+      {
+        cardSelector: CONTACT_CARD_SELECTOR,
+        revealSelector: REVEAL_SELECTOR,
+        cardIndex: index,
+      }
+    );
+
+    if (didClick) {
+      clicked += 1;
+      await sleep(300);
+    }
+  }
+
+  if (clicked > 0) {
+    // Give ContactOut time to replace the reveal buttons with email addresses.
+    await page
+      .waitForFunction(
+        ({ cardSelector, revealSelector }) =>
+          !Array.from(document.querySelectorAll(cardSelector)).some((card) =>
+            card.querySelector(revealSelector)
+          ),
+        { timeout: 30000 },
+        { cardSelector: CONTACT_CARD_SELECTOR, revealSelector: REVEAL_SELECTOR }
+      )
+      .catch(() => {
+        console.log(
+          "Some reveal buttons are still visible; saving every email that was revealed."
+        );
+      });
+  }
+}
+
+async function extractContacts(page) {
+  return page.$$eval(
+    CONTACT_CARD_SELECTOR,
+    (cards, nameSelector) => {
+      const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+
+      return cards.map((card) => {
+        const name = card.querySelector(nameSelector)?.textContent.trim() || "Unknown";
+        const emails = card.innerText.match(emailPattern) || [];
+        return {
+          name,
+          emails: [...new Set(emails.map((email) => email.toLowerCase()))],
+        };
+      });
+    },
+    NAME_SELECTOR
+  );
+}
+
+async function scrapeAllPages(page, initialUrl) {
+  const savedEmails = loadSavedEmails();
+  const seenPages = new Set();
+  let currentPage = Number.parseInt(initialUrl.searchParams.get("page"), 10) || 1;
+  let totalSaved = 0;
+
+  while (true) {
+    initialUrl.searchParams.set("page", String(currentPage));
+    console.log(`Loading search page ${currentPage}...`);
+    await page.goto(initialUrl.toString(), { waitUntil: "domcontentloaded" });
+
+    let cardCount;
+    try {
+      cardCount = await loadAllVisibleContacts(page);
+    } catch (error) {
+      if (error.name === "TimeoutError") {
+        console.log(`No results found on page ${currentPage}. Scraping complete.`);
+        break;
+      }
+      throw error;
+    }
+
+    if (cardCount === 0) {
+      console.log(`No results found on page ${currentPage}. Scraping complete.`);
+      break;
+    }
+
+    const pageFingerprint = await page.$$eval(CONTACT_CARD_SELECTOR, (cards) =>
+      cards.map((card) => card.innerText.trim()).join("|")
+    );
+    if (seenPages.has(pageFingerprint)) {
+      console.log("ContactOut repeated the previous results. Scraping complete.");
+      break;
+    }
+    seenPages.add(pageFingerprint);
+
+    await revealAllEmails(page, cardCount);
+    const contacts = await extractContacts(page);
+    const newLines = [];
+
+    for (const contact of contacts) {
+      for (const email of contact.emails) {
+        if (savedEmails.has(email)) continue;
+        savedEmails.add(email);
+        newLines.push(`${contact.name}, ${email}`);
+      }
+    }
+
+    if (newLines.length > 0) {
+      fs.appendFileSync(RESULT_FILE, `${newLines.join("\n")}\n`, "utf8");
+      totalSaved += newLines.length;
+    }
+
+    console.log(
+      `Page ${currentPage}: found ${contacts.length} contacts, saved ${newLines.length} new emails.`
+    );
+    currentPage += 1;
+  }
+
+  console.log(`Successfully scraped ${totalSaved} new emails to result.txt.`);
+}
+
+async function run(accountEmail) {
+  const puppeteer = require("puppeteer");
+  const browser = await puppeteer.launch({
+    executablePath: findChrome(),
+    userDataDir: path.join(process.env.LOCALAPPDATA, "ContactOut", "ChromeProfile"),
+    headless: false, defaultViewport: null,
+    args: ["--disable-application-cache", "--disable-cache"],
+  });
+
+  try {
+    const page = (await browser.pages())[0] || await browser.newPage();
+
+    await waitForManualLogin(page, accountEmail);
+    await scrapeAllPages(page, readSearchUrl());
+  } finally {
+    await browser.close();
+  }
+}
+
+function findChrome() {
+  const chrome = [process.env.ProgramFiles, process.env.LOCALAPPDATA, process.env["ProgramFiles(x86)"]]
+    .filter(Boolean)
+    .map(root => path.join(root, "Google", "Chrome", "Application", "chrome.exe"))
+    .find(file => fs.existsSync(file));
+  if (!chrome) throw new Error("Google Chrome was not found.");
+  return chrome;
+}
+
+function openRegularChrome() {
+  const chrome = findChrome();
+  const url = readSearchUrl();
+  if (url.protocol !== "https:") throw new Error("Expected an HTTPS URL in link.txt.");
+  // Let Chrome select its usual profile and keep the window open after Node exits.
+  const child = spawn(chrome, ["--new-window", url.href], {
+    detached: true,
+    stdio: "ignore",
+  });
+  child.once("error", error => {
+    console.error("Could not open Chrome", error.message);
+    process.exitCode = 1;
+  });
+  child.once("spawn", () => {
+    child.unref();
+    console.log("Launched Chrome for manual browsing.");
+    // Chrome can hand the window to an existing process and exit immediately.
+    if (process.stdin.isTTY) {
+      const terminal = createInterface({ input: process.stdin, output: process.stdout });
+      terminal.once("line", () => terminal.close());
+      terminal.once("SIGINT", () => terminal.close());
+      terminal.setPrompt("Press Enter to end this session and leave Chrome open. ");
+      terminal.prompt();
+    }
+  });
+}
+
+(async () => {
+  if (process.argv.includes("--manual")) return openRegularChrome();
+  for (const accountEmail of emailAddress) {
+    console.log(`ContactOut account: ${accountEmail}`);
+    await run(accountEmail);
+  }
+})().catch((error) => {
+  console.error("Startup or scraping failed:", error.message);
+  process.exitCode = 1;
+});
